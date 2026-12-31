@@ -1,4 +1,4 @@
-# Tracés de randonnée
+# Trace
 
 Appli téléphone pour chercher, dessiner et suivre des itinéraires partout en France.
 

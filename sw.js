@@ -1,4 +1,4 @@
-const V="appli-202612311651",F=["./","index.html","manifest.webmanifest","icone-180.png","icone-512.png"];
+const V="appli-202612311730",F=["./","index.html","manifest.webmanifest","icone-180.png","icone-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("appli-")&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 /* appli : version en ligne d'abord, copie locale sans réseau ; carte : copie locale d'abord */
