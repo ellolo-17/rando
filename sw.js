@@ -1,4 +1,4 @@
-const V = "appli-20270101173713",
+const V = "appli-20270101182853",
   F = ["./", "index.html", "manifest.webmanifest", "icone-180.png", "icone-512.png"];
 self.addEventListener("install", (e) =>
   e.waitUntil(

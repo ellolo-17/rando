@@ -131,7 +131,7 @@ async function grandsBois(p, km_) {
     .map(({ p, d, nom, com }) => ({ p, d, nom, com }));
 }
 /* sous les résultats, quand le coin manque de bois */
-const peuBoise = (l) => ((l = l.filter((f) => !f.bal)), !l.length) || Math.max(...l.map((f) => (f.bois || 0) / f.L)) < 0.6;
+const peuBoise = (l) => ((l = l.filter((f) => !f.bal)), !l.length) || Math.max(...l.map((f) => (f.bois || 0) / f.L)) < 0.5;
 async function proposerBois(g) {
   if (!peuBoise(g.l)) return;
   let l;

@@ -8,7 +8,7 @@ const OVERPASS = [
   "https://overpass.kumi.systems/api/interpreter",
 ];
 const MAXTR = 78000,
-  VERSION_DONNEES = 7;
+  VERSION_DONNEES = 8;
 const pause = () => new Promise((r) => setTimeout(r));
 /* dans un long calcul : rend la main à l'écran dès que 30 ms se sont écoulées */
 const souffler = () => (performance.now() - souffler.t > 30 ? pause().then(() => (souffler.t = performance.now())) : null);
@@ -123,9 +123,29 @@ function toile(W, H) {
   c.height = H;
   return c;
 }
-async function image(R, layer, f) {
+/* l'IGN laisse parfois une demande sans réponse : au bout de 7 s on la double, et la première arrivée gagne */
+const double = (f) =>
+  new Promise((ok, ko) => {
+    let n = 1,
+      t = 0;
+    const rate = (e) => {
+        if (--n) return;
+        clearTimeout(t);
+        ko(e);
+      },
+      fin = (v) => {
+        clearTimeout(t);
+        ok(v);
+      };
+    t = setTimeout(() => {
+      n++;
+      f().then(fin, rate);
+    }, 7000);
+    f().then(fin, rate);
+  });
+async function image(R, layer, f, ms = 50000) {
   const u = `${WMS}&LAYERS=${layer}&FORMAT=image/png&WIDTH=${R.W}&HEIGHT=${R.H}&BBOX=${R.bb.join(",")}`,
-    b = await appel(u, { lire: (r) => r.blob() }, 50000);
+    b = await double(() => appel(u, { lire: (r) => r.blob() }, ms, ms < 5e4 ? 1 : 2));
   if (!/png/.test(b.type)) throw new Error("image");
   const im = await createImageBitmap(b),
     c = toile(R.W, R.H),
@@ -136,6 +156,52 @@ async function image(R, layer, f) {
   for (let i = 0, j = 0; i < o.length; i++, j += 4) o[i] = f(d[j], d[j + 1], d[j + 2], d[j + 3]);
   c.width = c.height = 0;
   return o;
+}
+/* carte CoSIA de l'IGN, les arbres vus du ciel : feuillus et conifères, puis tout le reste */
+const COSIA = [
+    [76, 145, 41],
+    [18, 100, 33],
+    [140, 215, 106],
+    [176, 130, 144],
+    [222, 207, 85],
+    [206, 112, 121],
+    [166, 170, 183],
+    [181, 195, 53],
+    [51, 117, 161],
+  ],
+  arbreVu = (r, g, b, a) => {
+    if (a < 128) return 0;
+    let m = 1e9,
+      k = 9;
+    for (let i = 0; i < 9; i++) {
+      const c = COSIA[i],
+        d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2;
+      if (d < m) {
+        m = d;
+        k = i;
+      }
+    }
+    return k < 2 ? 1 : 0;
+  };
+/* dans les bois : du bois de chaque côté du chemin. Une lisière ou une rangée d'arbres ne suffit pas */
+function entreBois(R, bois, q, dx, dy) {
+  const n = Math.hypot(dx, dy);
+  if (!n) return false;
+  const x = R.x(q[1]),
+    y = R.y(q[0]),
+    /* perpendiculaire au chemin ; sur l'image, le nord est en haut */
+    ux = -dy / n / R.m,
+    uy = -dx / n / R.m,
+    cote = (s) => {
+      let k = 0;
+      for (const d of [11, 19, 27]) {
+        const X = Math.floor(x + s * d * ux),
+          Y = Math.floor(y + s * d * uy);
+        if (X >= 0 && Y >= 0 && X < R.W && Y < R.H && bois[Y * R.W + X] > 100) k++;
+      }
+      return k > 1;
+    };
+  return cote(1) && cote(-1);
 }
 async function relief(R) {
   const s = Math.max(1, Math.max(R.W, R.H) / 1100),
@@ -1493,6 +1559,7 @@ async function construireTerritoire(z, dire, osmTest) {
       vide(),
       "bois",
     ),
+    doux(image(R, "IGNF_COSIA_2021-2023", arbreVu, 16000), null),
     doux(
       image(R, "IGNF_HYDROGRAPHY.HYDROGRAPHY", (r, g, b, a) => (a > 110 ? 1 : 0)),
       vide(),
@@ -1577,7 +1644,7 @@ async function construireTerritoire(z, dire, osmTest) {
   E = E.filter((e) => !e.bruit && e.c.length > 1);
   if (E.length < 20) throw Object.assign(new Error("vide"), { code: "vide" });
   dire(1, "Bois, eau, cultures et relief");
-  const [bois, eau, cult, Z] = await pIm;
+  const [bois, arbres, eau, cult, Z] = await pIm;
   const prot = await pPr;
   dire(2, "Lieux, points d'eau et patrimoine");
   const lieux = await pPo,
@@ -1673,7 +1740,8 @@ async function construireTerritoire(z, dire, osmTest) {
       R,
       bois.map((v) => v > 100),
       18,
-    );
+    ),
+    gA = arbres && densite(R, arbres, R.m);
   const [sic, zps, zn1, zn2, apb, rnn, rnr, cen, sc] = prot,
     mN = polygones(R, [...sic, ...zps]),
     m1 = polygones(R, zn1),
@@ -1758,15 +1826,18 @@ async function construireTerritoire(z, dire, osmTest) {
       bo = 0,
       nz = 0;
     for (let j = 0; j < ns; j++) {
-      const q = LL(au(e.c, m, (L * (j + 0.5)) / ns)),
+      const s0 = (L * (j + 0.5)) / ns,
+        q = LL(au(e.c, m, s0)),
+        d0 = au(e.c, m, Math.max(0, s0 - 5)),
+        d1 = au(e.c, m, Math.min(L, s0 + 5)),
         x = Math.max(0, Math.min(R.W - 1, R.x(q[1]) | 0)),
         y = Math.max(0, Math.min(R.H - 1, R.y(q[0]) | 0)),
         k = y * R.W + x,
         f = gB(x, y),
         d = dE(k),
         g = gE(x, y);
-      sh += Math.min(1, f * 0.55 + (bois[k] / 255) * 0.45);
-      bo += f > 0.4 ? 1 : 0;
+      sh += gA ? gA(x, y) : Math.min(1, f * 0.55 + (bois[k] / 255) * 0.45);
+      bo += f > 0.3 && entreBois(R, bois, q, d1[0] - d0[0], d1[1] - d0[1]) ? 1 : 0;
       wa += gM && gM(k) < 200 ? 1 : g > 0.12 ? 1 : d < 60 ? (g > 0.05 ? 0.9 : 0.7) : d < 150 ? (g > 0.05 ? 0.55 : 0.35) : 0;
       const p = gP(x, y) > 0.25;
       ec += Math.min(

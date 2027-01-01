@@ -304,6 +304,31 @@ test("adversaire ajouté en route : il part à votre hauteur, et survit à une f
   assert.match(await p.evaluate(() => $("#gd").innerText), /d'avance/);
 });
 
+test("forêt : un bois des deux côtés compte, une rangée d'arbres ou une lisière non", async ({ p }) => {
+  const r = await p.evaluate(() => {
+    const R = grille([45.7, -0.7, 45.75, -0.63]),
+      q = [45.725, -0.665],
+      cx = R.x(q[1]),
+      essai = (f, dx, dy) => {
+        const b = new Uint8Array(R.W * R.H);
+        for (let y = 0; y < R.H; y++) for (let x = 0; x < R.W; x++) b[y * R.W + x] = f((x - cx) * R.m) ? 255 : 0;
+        return entreBois(R, b, q, dx, dy);
+      };
+    return [
+      essai(() => true, 0, 1),
+      essai((m) => Math.abs(m) < 60, 0, 1),
+      essai((m) => m > 0, 0, 1),
+      essai((m) => Math.abs(m + 12) < 10, 0, 1),
+      essai((m) => m > -30, 1, 0),
+      essai((m) => m > 60, 1, 0),
+      arbreVu(76, 145, 41, 255),
+      arbreVu(140, 215, 106, 255),
+      arbreVu(0, 0, 0, 0),
+    ];
+  });
+  assert.deepEqual(r, [true, true, false, false, true, false, 1, 0, 0]);
+});
+
 test("anciens réglages Footing et Longue : toujours une recherche valable", async ({ p }) => {
   for (const s of ["foot", "long", "cote", ""]) {
     await p.evaluate((s) => ((st.p = "course"), (st.sea = s), formulaire()), s);
