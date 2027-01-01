@@ -315,60 +315,105 @@ const tps = (h) => {
     const s = Math.round((t / k) * 3600);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
-function objectif(f) {
-  const h0 = f.obj || f.duree,
-    mn = Math.max(5, Math.round(f.duree * 60 * 0.55)),
-    mx_ = Math.round(f.duree * 60 * 1.6),
+/* ---- adversaire virtuel : il fait le parcours au temps choisi, en ralentissant dans les montées ---- */
+const vitesse = (f, h) => fr(f.L / 1000 / h, 1) + " km/h",
+  ec = (s) => {
+    s = Math.round(Math.abs(s));
+    return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")}` : tps(s / 3600);
+  };
+/* mètre du parcours atteint quand la part p du temps est écoulée : l'inverse de partTemps */
+function metre(f, p) {
+  const c = efforts(f),
+    v = Math.max(0, Math.min(1, p)) * c[c.length - 1];
+  let a = 0,
+    b = c.length - 1;
+  while (b - a > 1) {
+    const m = (a + b) >> 1;
+    if (c[m] <= v) a = m;
+    else b = m;
+  }
+  return ((a + (v - c[a]) / (c[b] - c[a] || 1)) / (c.length - 1)) * f.L;
+}
+/* où en est l'adversaire de f, parti avec vous de t0 ; gain : secondes d'avance sur lui au mètre s, à l'instant t */
+const ou = (f, t0, t) => metre(f, partTemps(f, t0.s) + (t - t0.t) / 36e5 / f.obj),
+  gain = (f, t0, s, t) => f.obj * (partTemps(f, s) - partTemps(f, t0.s)) * 3600 - (t - t0.t) / 1000;
+function adversaire(f, suite) {
+  const k = f.L / 1000,
     velo = estVelo(mv(f)),
+    course = mv(f) === "course",
     pas = velo ? 5 : 1,
+    /* de bien plus lent à bien plus rapide que l'allure habituelle */
+    v0 = Math.max(1, Math.round((k / f.duree / 1.6) * 10) / 10),
+    v1 = Math.round((k / f.duree / 0.5) * 10) / 10,
+    verbe = velo ? "Rouler" : course ? "Courir" : "Marcher",
     d = fenetre(
-      "Viser un temps",
-      `<div class="cd pd"><div class="dist"><b id="ot" style="font-size:2.300rem;letter-spacing:-.01em"></b><span class="mut" id="om"></span></div><input type="range" id="or" aria-label="Temps visé, en minutes" min="${mn}" max="${mx_}" value="${Math.round(h0 * 60)}"></div><div class="cd" id="ol" style="padding:4px 16px"></div><button class="btn o" id="oo">Suivre cette allure</button>${f.obj ? '<button class="btn" id="ox">Courir sans objectif</button>' : ""}`.replace(
-        "Courir sans",
-        velo ? "Rouler sans" : mv(f) === "pied" ? "Marcher sans" : "Courir sans",
-      ),
+      "Adversaire virtuel",
+      `<div class="cd pd">${seg(
+        "advM",
+        [
+          ["", "Sa vitesse"],
+          ["t", "Son temps"],
+        ],
+        st.advM || "",
+      )}<div class="dist" style="margin-top:14px;flex-wrap:wrap"><b id="ot" style="font-size:2.300rem;letter-spacing:-.01em;white-space:nowrap"></b><span class="mut" id="om"></span></div><input type="range" id="or"></div><p class="mut" style="margin:0 4px 12px">${suite ? "Il part à votre hauteur, maintenant." : "Il part en même temps que vous."} Il garde le même effort et ralentit donc dans les montées.</p><button class="btn o" id="oo" style="margin-bottom:10px">${verbe} contre lui</button>${f.obj ? `<button class="btn" id="ox" style="margin-bottom:12px">${verbe} sans adversaire</button>` : ""}<div class="cd"><details><summary>Son allure, kilomètre par kilomètre</summary><div id="ol" style="padding:0 16px 8px"></div></details></div>`,
     ),
     r = d.querySelector("#or");
-  const maj = () => {
-    const h = r.value / 60;
-    r.style.setProperty("--p", ((r.value - mn) / (mx_ - mn)) * 100 + "%");
-    d.querySelector("#ot").textContent = tps(h);
-    d.querySelector("#om").textContent = velo ? fr(f.L / 1000 / h) + " km/h" : "moyenne " + allureMoy(f, h) + " /km";
-    const l = [];
-    for (let a = 0; a < f.L - 50; a += pas * 1000) {
-      const b = Math.min(f.L, a + pas * 1000),
-        i = Math.round((a / f.L) * (f.z.length - 1)),
-        j = Math.round((b / f.L) * (f.z.length - 1)),
-        dz = Math.round(f.z[j] - f.z[i]);
-      l.push([a, b, dz, h]);
-    }
-    const V = l.map((x) => (x[1] - x[0]) / (partTemps(f, x[1]) - partTemps(f, x[0]))),
-      v0 = Math.min(...V),
-      v1 = Math.max(...V);
-    d.querySelector("#ol").innerHTML = l
-      .map(
-        (x, i) =>
-          `<div class="al1"><span class="mut">km ${fr(x[1] / 1000, x[1] % 1000 > 50 && x[1] === f.L ? 1 : 0)}</span><span class="bar"><i style="width:${30 + (70 * (V[i] - v0)) / (v1 - v0 || 1)}%"></i></span><b>${allure(f, h, x[0], x[1])}</b><span class="mut">${x[2] > 0 ? "+" : ""}${x[2]} m</span></div>`,
-      )
-      .join("");
-  };
-  r.oninput = maj;
-  maj();
-  d.querySelector("#oo").onclick = () => {
-    f.obj = r.value / 60;
-    if (f.id) kv("itis", itis);
-    d.close();
-    fiche();
-    toast("L'allure conseillée s'affichera pendant la sortie.");
-  };
-  const x = d.querySelector("#ox");
-  if (x)
-    x.onclick = () => {
-      delete f.obj;
+  let h = Math.min(k / v0, Math.max(k / v1, f.obj || k / (Math.round((k / f.duree) * 10) / 10)));
+  const voir_ = () => {
+      r.style.setProperty("--p", ((r.value - r.min) / (r.max - r.min)) * 100 + "%");
+      const a = course ? allureMoy(f, h) + " /km" : "";
+      d.querySelector("#ot").textContent = st.advM ? tps(h) : vitesse(f, h);
+      d.querySelector("#om").textContent = [a, st.advM ? vitesse(f, h) : tps(h)].filter(Boolean).join(" · ");
+      r.setAttribute("aria-valuetext", d.querySelector("#ot").textContent);
+      const l = [];
+      for (let a = 0; a < f.L - 50; a += pas * 1000) {
+        const b = Math.min(f.L, a + pas * 1000),
+          z = (x) => f.z[Math.round((x / f.L) * (f.z.length - 1))];
+        l.push([a, b, Math.round(z(b) - z(a))]);
+      }
+      const V = l.map((x) => (x[1] - x[0]) / (partTemps(f, x[1]) - partTemps(f, x[0]))),
+        m0 = Math.min(...V),
+        m1 = Math.max(...V);
+      d.querySelector("#ol").innerHTML = l
+        .map(
+          (x, i) =>
+            `<div class="al1"><span class="mut">km ${fr(x[1] / 1000, x[1] % 1000 > 50 && x[1] === f.L ? 1 : 0)}</span><span class="bar"><i style="width:${30 + (70 * (V[i] - m0)) / (m1 - m0 || 1)}%"></i></span><b>${allure(f, h, x[0], x[1])}</b><span class="mut">${x[2] > 0 ? "+" : ""}${x[2]} m</span></div>`,
+        )
+        .join("");
+    },
+    regler = () => {
+      const t = !!st.advM;
+      r.min = t ? Math.max(1, Math.ceil((k / v1) * 60)) : v0;
+      r.max = t ? Math.floor((k / v0) * 60) : v1;
+      r.step = t ? 1 : 0.1;
+      r.value = t ? Math.round(h * 60) : k / h;
+      r.setAttribute("aria-label", t ? "Temps de l'adversaire, en minutes" : "Vitesse de l'adversaire, en kilomètres par heure");
+      voir_();
+    },
+    fin = (o) => {
+      if (o) f.obj = o;
+      else delete f.obj;
       if (f.id) kv("itis", itis);
       d.close();
-      fiche();
+      if (suite) suite();
+      else fiche();
     };
+  r.oninput = () => {
+    h = st.advM ? r.value / 60 : k / r.value;
+    voir_();
+  };
+  d.querySelector(".seg").onclick = (e) => {
+    const v = e.target.dataset.v;
+    if (v == null || v === (st.advM || "")) return;
+    st.advM = v;
+    garder();
+    for (const b of d.querySelectorAll(".seg button")) b.setAttribute("aria-pressed", b.dataset.v === v);
+    regler();
+  };
+  regler();
+  d.querySelector("#oo").onclick = () => fin(h);
+  const x = d.querySelector("#ox");
+  if (x) x.onclick = () => fin(0);
 }
 const allureMoy = (f, h) => {
   const s = Math.round((h * 3600) / (f.L / 1000));

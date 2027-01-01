@@ -270,9 +270,9 @@ const dist0 = () => {
     if (avecFin()) ses.dfin = v;
     else st.d[cleD()] = v;
   };
-/* séance de course : elle règle la distance et le relief voulus */
-const SEA = { "": { n: "Libre" }, foot: { n: "Footing", d: 8 }, cote: { n: "Côtes", d: 9 }, long: { n: "Longue", d: 18 } },
-  seance = () => (st.p === "course" ? st.sea || "" : ""),
+/* en course : tous les parcours, ou des boucles choisies pour leurs montées */
+const SEA = { "": { n: "Tous parcours" }, cote: { n: "En côtes", d: 9 } },
+  seance = () => (st.p === "course" && SEA[st.sea] ? st.sea : ""),
   cleD = () => st.p + (seance() ? ":" + seance() : ""),
   avecVia = () => !avecFin() && !!ses.via,
   auTemps = () => !!st.tps && !avecFin() && st.p !== "swim",
@@ -332,7 +332,9 @@ function formulaire() {
     )}</div>
 <div class="cd"><div class="pd"><div class="dist"><b id="dv">${gros(d)}</b>${st.p === "swim" || avecFin() ? `<span class="mut" id="dh">${petit(d)}</span>` : `<button class="mut bas" id="dh" aria-label="Choisir ${T_ ? "une distance" : "une durée"} à la place">${petit(d)}</button>`}</div>${T_ ? `<input type="range" id="dr" aria-label="Durée en minutes" min="${Math.max(20, Math.ceil(h(mn) * 12) * 5)}" max="${Math.floor(h(P.mx) * 12) * 5}" step="5" value="${Math.round(h(d) * 12) * 5}">` : `<input type="range" id="dr" aria-label="Distance en kilomètres" min="${mn}" max="${P.mx}" step="1" value="${d}">`}${st.p === "swim" ? `<div class="dist" style="margin-top:14px"><b style="font-size:1.500rem" id="nv">${dn(nage0(d))}</b><span class="mut">à la nage</span></div><input type="range" id="nr" class="eau" aria-label="Distance à la nage, en mètres" min="200" max="${nageMax(d)}" step="100" value="${nage0(d)}">${st.forme === "boucle" ? `<p class="mut" style="margin:14px 0 7px" id="nsl">Nombre de nages</p><div class="seg" id="nseg" role="group" aria-label="Nombre de nages">${[0, 1, 2, 3, 4, 5].map((n) => `<button data-v="${n}" aria-pressed="${n === (st.nbn || 0)}">${n || "Libre"}</button>`).join("")}</div>` : ""}` : ""}${estVelo(st.p) ? `<div id="vseg" style="margin-top:12px">${segVelo(st.p)}</div>` : ""}${
       st.p === "course"
-        ? `<div id="sseg" style="margin-top:12px"><div class="seg" role="group" aria-label="Séance">${Object.entries(SEA)
+        ? `<div id="sseg" style="margin-top:12px"><div class="seg" role="group" aria-label="Type de parcours">${Object.entries(
+            SEA,
+          )
             .map(([k, x]) => `<button data-v="${k}" aria-pressed="${k === seance()}">${x.n}</button>`)
             .join("")}</div></div>`
         : ""

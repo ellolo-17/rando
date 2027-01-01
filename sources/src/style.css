@@ -2467,3 +2467,54 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
     width: 340px;
   }
 }
+
+/* ---- adversaire virtuel ---- */
+.adb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 11px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: var(--piste);
+  color: inherit;
+  font-size: var(--t3);
+  text-align: left;
+}
+.adb svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+.adb b {
+  font-variant-numeric: tabular-nums;
+}
+.adb span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.adb.av,
+.adb.av b {
+  color: var(--vert);
+}
+.adb.re,
+.adb.re b {
+  color: var(--brique);
+}
+.adv {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 30px;
+  background: #6d3fc4;
+  border: 2.5px solid #fff;
+  box-shadow: 0 1px 5px #0006;
+}
+.adv svg {
+  width: 19px;
+  height: 19px;
+  color: #fff;
+}

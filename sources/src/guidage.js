@@ -12,12 +12,19 @@ function dire(t) {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t);
     u.lang = "fr-FR";
+    dire.t = Date.now();
     speechSynthesis.speak(u);
   } catch (e) {}
 }
+const parle = (s) => {
+  s = Math.round(Math.abs(s));
+  const m = Math.floor(s / 60);
+  return [m && `${m} minute${m > 1 ? "s" : ""}`, s % 60 && `${s % 60} seconde${s % 60 > 1 ? "s" : ""}`].filter(Boolean).join(" ");
+};
 /* la sortie en cours : gardée sur le téléphone, pour reprendre si l'appli se ferme et remplir le carnet */
 let piste = [],
-  encours = null;
+  encours = null,
+  bilan = "";
 const garderSortie = () => encours && kv("encours", { ...encours, piste, t: Date.now() });
 function pister(c) {
   if (!encours || c.accuracy > 40) return;
@@ -54,7 +61,7 @@ function proposerCarnet(f) {
   }
   const d = fenetre(
     "Belle sortie",
-    `<div class="cd pd"><div class="kp"><div><b>${km(s.L)} km</b><small>parcourus</small></div><div><b>${s.up} m</b><small>montée</small></div><div><b>${dur(s.s / 3600)}</b><small>en mouvement</small></div></div></div><button class="btn o" id="ca">Ajouter au carnet</button><button class="btn" data-f>Ne pas garder</button><p class="mut" style="margin:12px 2px 0">Si vous importez la même sortie depuis votre montre, elle remplacera celle-ci.</p>`,
+    `${bilan ? `<p style="margin-bottom:12px"><b>${bilan}</b></p>` : ""}<div class="cd pd"><div class="kp"><div><b>${km(s.L)} km</b><small>parcourus</small></div><div><b>${s.up} m</b><small>montée</small></div><div><b>${dur(s.s / 3600)}</b><small>en mouvement</small></div></div></div><button class="btn o" id="ca">Ajouter au carnet</button><button class="btn" data-f>Ne pas garder</button><p class="mut" style="margin:12px 2px 0">Si vous importez la même sortie depuis votre montre, elle remplacera celle-ci.</p>`,
   );
   d.querySelector("#ca").onclick = async () => {
     d.close();
@@ -135,7 +142,12 @@ function suivre(f, o = {}) {
     tR = 0,
     prec = null,
     cap_ = null,
-    pret = false;
+    pret = false,
+    sD = 0,
+    tD = 0,
+    kmD = 0,
+    mene = null;
+  const duel = !src && f.nage <= 50;
   if (suivre.fin) suivre.fin();
   if (suivre.off) suivre.off();
   if (watch != null) {
@@ -143,6 +155,7 @@ function suivre(f, o = {}) {
     watch = null;
   }
   if (!src && !o.suite) piste = [];
+  if (!o.suite && !src) bilan = "";
   encours = { f: src || f, k0: src ? -1 : k0, t0 };
   garderSortie();
   vue("guide");
@@ -159,33 +172,88 @@ function suivre(f, o = {}) {
     },
     bas = (s, pre, reste = Lt - s) => {
       $("#gb").innerHTML =
-        `${R ? '<div class="lgd"><span><i></i>Votre tracé</span><span><i class="d"></i>Pour le rejoindre</span></div>' : ""}${mont}<div class="kp"><div><b >${km(reste)} km</b><small>restants</small></div>${f.obj ? `<div><b >${allure(f, f.obj, Math.max(0, Math.min(Lt - 60, s)), Math.min(Lt, s + 200))}</b><small>${estVelo(pr) ? "allure ici" : "allure ici, /km"}</small></div>` : `<div><b >${km(s)} km</b><small>parcourus</small></div>`}<div><b >${dur((f.obj || f.duree) * (Math.max(0, 1 - partTemps(f, s)) + Math.max(0, reste - (Lt - s)) / Lt))}</b><small>${ecart(s) || (pre ? `GPS à ${pre} m` : "encore")}</small></div></div><div class="acts"><button class="btn ic" id="gv" aria-label="${st.voix ? "Couper la voix" : "Activer la voix"}">${svg(st.voix ? IC.son : IC.muet)}</button><button class="btn ic" id="gc" aria-label="Recentrer">${svg(IC.gps)}</button><button class="btn ic" id="gr" aria-label="${src ? "Reprendre la boucle" : "Je rentre"}">${svg(src ? IC.mod2 : IQ.mai)}</button><button class="btn" id="gx">Terminer</button></div>`;
+        `${R ? '<div class="lgd"><span><i></i>Votre tracé</span><span><i class="d"></i>Pour le rejoindre</span></div>' : ""}${mont}${bande()}<div class="kp"><div><b >${km(reste)} km</b><small>restants</small></div>${f.obj ? `<div><b >${allure(f, f.obj, Math.max(0, Math.min(Lt - 60, s)), Math.min(Lt, s + 200))}</b><small>${estVelo(pr) ? "allure ici" : "allure ici, /km"}</small></div>` : `<div><b >${km(s)} km</b><small>parcourus</small></div>`}<div><b >${dur((f.obj || f.duree) * (Math.max(0, 1 - partTemps(f, s)) + Math.max(0, reste - (Lt - s)) / Lt))}</b><small>${pre ? `GPS à ${pre} m` : "encore"}</small></div></div><div class="acts"><button class="btn ic" id="gv" aria-label="${st.voix ? "Couper la voix" : "Activer la voix"}">${svg(st.voix ? IC.son : IC.muet)}</button><button class="btn ic" id="gc" aria-label="Recentrer">${svg(IC.gps)}</button><button class="btn ic" id="gr" aria-label="${src ? "Reprendre la boucle" : "Je rentre"}">${svg(src ? IC.mod2 : IQ.mai)}</button><button class="btn" id="gx">Terminer</button></div>`;
       $("#gv").onclick = () => {
         st.voix = !st.voix;
         garder();
         if (!st.voix && window.speechSynthesis) speechSynthesis.cancel();
         bas(s, pre, reste);
       };
+      if ($("#gd"))
+        $("#gd").onclick = () =>
+          adversaire(f, () => {
+            /* choisi en route : il part d'ici, à votre hauteur */
+            if (t0) t0 = { t: Date.now(), s: sD, ok: t0.ok };
+            if (encours) Object.assign(encours, { t0 });
+            mene = null;
+            bilan = "";
+            tD = Date.now();
+            kmD = Math.floor(sD / 1000);
+            ombre();
+            bas(s, pre, reste);
+          });
       $("#gc").onclick = () => {
         suit = true;
         if (moi) centrer(moi, 16.5);
       };
       $("#gx").onclick = () => arreter(src || f);
       $("#gr").onclick = () => {
-        if (src) return suivre(src, { suite: 1 });
+        if (src) return suivre(src, { suite: 1, t0 });
         if (!moi) return toast("On attend le GPS.");
         if (!pret) return toast("Les chemins ne sont pas encore chargés. Réessayez dans un instant.");
         const r = retour(f, moi);
         if (!r) return toast("Aucun chemin trouvé vers le départ.");
-        suivre(r, { src: f });
+        suivre(r, { src: f, t0 });
         dire(`On rentre, ${km(r.L)} kilomètres`);
         toast(`Retour au départ, ${km(r.L)} km.`);
       };
     },
-    ecart = (s) => {
-      if (!f.obj || !t0 || s < 300) return "";
-      const e = Math.round((f.obj * (partTemps(f, s) - partTemps(f, t0.s)) * 3600 - (Date.now() - t0.t) / 1000) / 60);
-      return e === 0 ? "dans les temps" : `${Math.abs(e)} min ${e > 0 ? "d'avance" : "de retard"}`;
+    /* l'écart avec l'adversaire, à la dernière position reçue */
+    bande = () => {
+      if (!duel || (!f.obj && pr === "pied")) return "";
+      const b = (c, t, x) => `<button class="adb ${c}" id="gd">${svg(IQ.but)}<b>${t}</b><span>${x}</span></button>`;
+      if (!f.obj) return fini ? "" : b("", "Ajouter un adversaire", "");
+      if (fini && bilan) return b("", bilan, "");
+      if (!t0 || !t0.ok) return b("", "Adversaire prêt", "Il part avec vous");
+      const e = gain(f, t0, sD, tD),
+        m = Math.abs(sD - ou(f, t0, tD));
+      return Math.abs(e) < 3
+        ? b("", "Au coude à coude", vitesse(f, f.obj))
+        : b(e > 0 ? "av" : "re", `${ec(e)} ${e > 0 ? "d'avance" : "de retard"}`, mt(m));
+    },
+    /* la pastille de l'adversaire avance toute seule entre deux positions */
+    ombre = () => {
+      const g = duel && f.obj && !fini ? L_.adv : null;
+      if (!g) return L_.adv && L_.adv.clearLayers();
+      const m = (t0 && t0.ok ? ou(f, t0, Date.now()) : t0 ? t0.s : 0) * (Lt / f.L);
+      let i = 1;
+      while (i < D.length - 1 && D[i] < m) i++;
+      const u = Math.max(0, Math.min(1, (m - D[i - 1]) / (D[i] - D[i - 1] || 1))),
+        q = [0, 1].map((k) => f.g[i - 1][k] + u * (f.g[i][k] - f.g[i - 1][k]));
+      const x = g.getLayers()[0];
+      if (x) x.setLatLng(q);
+      else
+        L.marker(q, {
+          icon: L.divIcon({ className: "", html: `<div class="adv">${svg(IP[pr])}</div>`, iconSize: [30, 30] }),
+          interactive: false,
+          zIndexOffset: 1500,
+        }).addTo(g);
+    },
+    /* à voix haute : les dépassements, et l'écart à chaque kilomètre, sans couper une consigne */
+    annoncer = () => {
+      if (!duel || !f.obj || !t0 || !t0.ok) return;
+      const e = gain(f, t0, sD, tD),
+        k = Math.floor(sD / 1000);
+      if (Date.now() - (dire.t || 0) < 4000) return;
+      if (Math.abs(e) > 5 && mene !== e > 0) {
+        if (mene !== null) dire(e > 0 ? "Vous passez devant l'adversaire" : "L'adversaire vous dépasse");
+        mene = e > 0;
+      } else if (k > kmD) {
+        kmD = k;
+        dire(
+          `Kilomètre ${k}. ${Math.abs(e) < 3 ? "À égalité avec l'adversaire" : `${parle(e)} ${e > 0 ? "d'avance" : "de retard"}`}`,
+        );
+      }
     },
     cote = (s) => {
       const m = ML.find((m) => s >= m.d - 15 && s < m.d + m.L - 25),
@@ -204,6 +272,16 @@ function suivre(f, o = {}) {
       mont = l ? `<div class="mtg">${svg(IQ.mont)}${l}</div>` : "";
     },
     ML = montees(f);
+  if (!L_.adv) L_.adv = L.layerGroup().addTo(map);
+  L_.adv.clearLayers();
+  kmD = Math.floor((k0 > 0 ? D[k0] : 0) / 1000);
+  sD = k0 > 0 ? D[k0] : 0;
+  tD = Date.now();
+  ombre();
+  const marche_ = setInterval(() => {
+    if (eteint) return clearInterval(marche_);
+    if (!document.hidden) ombre();
+  }, 1000);
   haut("⌖", "Recherche du GPS…", "Gardez Trace ouverte pendant la sortie");
   bas(0);
   cadrer(f);
@@ -237,6 +315,7 @@ function suivre(f, o = {}) {
       dire("GPS retrouvé");
     }
     pister(c);
+    if (!fini) tD = dernier;
     const p = [c.latitude, c.longitude];
     moi = p;
     pointMoi(c);
@@ -341,16 +420,28 @@ function suivre(f, o = {}) {
     hors = 0;
     k0 = b.i;
     if (!t0) t0 = { t: Date.now(), s: b.s };
+    /* le chrono part au premier mouvement, pas pendant qu'on attend au départ */
+    if (!t0.ok) {
+      if (Math.abs(b.s - t0.s) < 12) t0.t = Date.now();
+      else t0.ok = 1;
+    }
+    if (!fini) sD = b.s;
     if (!src && encours) Object.assign(encours, { k0, t0 });
     cote(b.s);
     if (suit) centrer(p, Math.max(16, map.getZoom()));
     if (Lt - b.s < 25 && b.s > Lt * 0.5) {
       haut("✓", "Bravo, c'est fini", `${km(Lt)} km parcourus`);
-      bas(Lt, pre);
       if (!fini) {
         fini = true;
-        dire("Bravo, vous êtes arrivé");
+        const e = duel && f.obj && t0.ok ? Math.round(gain(f, t0, Lt, tD)) : null;
+        if (e !== null) bilan = e > 0 ? `Gagné, avec ${ec(e)} d'avance` : e < 0 ? `Battu de ${ec(e)}` : "Arrivés ensemble";
+        dire(
+          "Bravo, vous êtes arrivé" +
+            (e ? (e > 0 ? `. Gagné, avec ${parle(e)} d'avance` : `. L'adversaire gagne de ${parle(e)}`) : ""),
+        );
+        ombre();
       }
+      bas(Lt, pre);
       return;
     }
     const v = f.vir.find((x) => x.d > b.s + 6);
@@ -362,6 +453,7 @@ function suivre(f, o = {}) {
         dire(`Dans ${Math.max(10, Math.round(m / 10) * 10)} mètres, ${VT[v.t][0].toLowerCase()}`);
       }
     } else haut("↑", "Tout droit", "Jusqu'à l'arrivée");
+    annoncer();
     bas(b.s, pre);
   };
   watch = navigator.geolocation.watchPosition(
@@ -378,6 +470,7 @@ function suivre(f, o = {}) {
   L_.det.clearLayers();
   suivre.off = () => {
     eteint = true;
+    if (L_.adv) L_.adv.clearLayers();
     L_.det.clearLayers();
   };
   reseauPour(f, () => eteint).then(

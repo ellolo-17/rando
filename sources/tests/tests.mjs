@@ -237,6 +237,80 @@ test(
   { cx: { geolocation: { latitude: 45.75, longitude: -0.632, accuracy: 8 } } },
 );
 
+test("adversaire virtuel : réglage, départ, écart, arrivée", async (A) => {
+  const { p } = A;
+  await p.evaluate(() => (st.p = "course"));
+  await importer(p, boucle(200));
+  await p.evaluate(() => {
+    st.vuEcran = true;
+    fiche();
+    $("#dob").click();
+  });
+  await p.evaluate(() => (($("#or").value = 12), $("#or").oninput()));
+  assert.match(await p.evaluate(() => $("#ot").textContent + " " + $("#om").textContent), /12,0 km\/h 5:0\d \/km · 41 min/);
+  await p.evaluate(() => $("#dlg [data-v=t]").click());
+  assert.match(await p.evaluate(() => $("#ot").textContent), /41 min/);
+  await p.evaluate(() => $("#oo").click());
+  assert.ok(await p.evaluate(() => [0, 500, 4000, 8000].every((m) => Math.abs(metre(vu, partTemps(vu, m)) - m) < 1)));
+  const g = await points(p),
+    bande = () => p.evaluate(() => $("#gd").innerText.replace(/\n/g, " "));
+  await va(A, g[0]);
+  await p.evaluate(() => $("#ds").click());
+  await A.W(400);
+  /* une minute d'attente au départ : l'adversaire attend aussi */
+  for (let i = 0; i < 4; i++) await va(A, [g[0][0] + i * 1e-5, g[0][1]], 0, 250);
+  assert.match(await bande(), /Adversaire prêt/);
+  assert.equal(await p.evaluate(() => L_.adv.getLayers().length), 1);
+  /* 124 m toutes les 15 s, soit 30 km/h : devant */
+  for (let i = 3; i <= 30; i += 3) await va(A, g[i], 0, 180);
+  assert.match(await bande(), /d'avance/);
+  assert.ok(await p.evaluate(() => $("#gd").classList.contains("av")));
+  const a = await p.evaluate(() => {
+    const m = $("#gd b").textContent.match(/(\d+) min (\d+)/);
+    return +m[1] * 60 + +m[2];
+  });
+  assert.ok(a > 190 && a < 260, `${a}`);
+  /* cinq minutes d'arrêt : derrière */
+  await p.evaluate(() => (localStorage.saut = +localStorage.saut + 3e5));
+  await va(A, g[33], 0, 300);
+  assert.match(await bande(), /de retard/);
+  for (let i = 40; i < 200; i += 8) await va(A, g[i], 0, 120);
+  await va(A, g[199], 0, 200);
+  await va(A, g[200], 0, 400);
+  assert.match(await bande(), /Gagné, avec \d+ min/);
+  await p.evaluate(() => $("#gx").click());
+  assert.match(await p.evaluate(() => $("#dlg").innerText), /Gagné, avec/);
+});
+
+test("adversaire ajouté en route : il part à votre hauteur, et survit à une fermeture", async (A) => {
+  const { p } = A;
+  await p.evaluate(() => (st.p = "course"));
+  await importer(p, boucle());
+  const g = await points(p);
+  await va(A, g[0]);
+  await p.evaluate(() => ((st.vuEcran = true), garder(), $("#ds").click()));
+  for (let i = 0; i <= 42; i += 3) await va(A, g[i], 0, 150);
+  assert.match(await p.evaluate(() => $("#gd").innerText), /Ajouter un adversaire/);
+  await p.evaluate(() => ($("#gd").click(), ($("#or").value = 12), $("#or").oninput(), $("#oo").click()));
+  await A.W(200);
+  assert.match(await p.evaluate(() => $("#gd").innerText), /Au coude à coude/);
+  for (let i = 45; i <= 51; i += 3) await va(A, g[i], 0, 200);
+  assert.match(await p.evaluate(() => $("#gd").innerText), /^\s*(5\d s|1 min \d\d) d'avance/);
+  await p.evaluate(() => garderSortie());
+  await p.reload();
+  await p.waitForSelector("#re");
+  await p.tap("#re");
+  await va(A, g[54], 0, 700);
+  assert.match(await p.evaluate(() => $("#gd").innerText), /d'avance/);
+});
+
+test("anciens réglages Footing et Longue : toujours une recherche valable", async ({ p }) => {
+  for (const s of ["foot", "long", "cote", ""]) {
+    await p.evaluate((s) => ((st.p = "course"), (st.sea = s), formulaire()), s);
+    assert.deepEqual(await p.evaluate(() => [$$("#sseg button").length, $$("#sseg [aria-pressed=true]").length]), [2, 1]);
+  }
+});
+
 test("guidage interrompu : la sortie reprend où elle en était", async (A) => {
   const { p } = A;
   await importer(p, boucle());
@@ -316,7 +390,7 @@ for (const nuit of [false, true])
       fiche: () => (voir(itis[0], "traces"), hauteur(0.94)),
       bas: () => ($("#corps").scrollTop = 500),
       partage: () => exporter(vu),
-      allure: () => ($("#dlg").close(), objectif(vu)),
+      allure: () => ($("#dlg").close(), adversaire(vu)),
       guide: () => ($("#dlg").close(), suivre(itis[0])),
     };
     const mal = [];

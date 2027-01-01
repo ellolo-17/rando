@@ -616,6 +616,7 @@ function reprendreReglages(r, neuf) {
       fond: Object.keys(FONDS),
       sea: Object.keys(SEA),
       theme: ["", "clair", "sombre"],
+      advM: ["", "t"],
       nbn: [0, 1, 2, 3, 4, 5],
     };
     for (const k in choix_) if (choix_[k].includes(r[k])) st[k] = r[k];
