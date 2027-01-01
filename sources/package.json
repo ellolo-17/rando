@@ -1,0 +1,17 @@
+{
+  "name": "trace",
+  "private": true,
+  "type": "module",
+  "description": "Appli Trace : sources, assemblage et tests",
+  "scripts": {
+    "construire": "node construire.mjs",
+    "ranger": "prettier --write --print-width 130 src tests construire.mjs",
+    "test": "node construire.mjs essai && node tests/lancer.mjs essai",
+    "publier": "node construire.mjs essai && node tests/lancer.mjs essai && node construire.mjs .."
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "leaflet": "1.9.4",
+    "prettier": "3.6.2"
+  }
+}

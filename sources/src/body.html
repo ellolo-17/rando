@@ -1,0 +1,89 @@
+<div id="map" aria-label="Carte"></div>
+<canvas id="ciel" aria-hidden="true"></canvas>
+<div id="fondv" aria-hidden="true"></div>
+<main id="bienvenue">
+  <h1>Trace</h1>
+  <p id="bjour"></p>
+  <div class="bbas">
+    <div id="bact" role="group" aria-label="Activité"></div>
+    <button class="btn o" id="bgo">Trouver ma boucle</button>
+  </div>
+</main>
+<button id="pil" aria-label="Revenir à la liste">
+  <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg><span><b id="pilt"></b><small id="pils"></small></span>
+</button>
+<div id="outils">
+  <button id="bfond" aria-label="Vue satellite" aria-pressed="false">
+    <svg viewBox="0 0 24 24"><path d="m12 4-9 5 9 5 9-5zM3 14l9 5 9-5" /></svg></button
+  ><button id="bpos" aria-label="Me situer">
+    <svg viewBox="0 0 24 24"><path d="M20 4 3.500 11l7 2.500L13 20.500z" /></svg>
+  </button>
+</div>
+<div id="tip" hidden></div>
+<main id="accueil">
+  <div class="col">
+    <div class="ent">
+      <div>
+        <p class="jour" id="jour"></p>
+        <h1>Où va-t-on&nbsp;?</h1>
+      </div>
+      <button id="bacc" aria-label="Page d'accueil">
+        <svg viewBox="0 0 24 24"><path d="m2.500 19 6.500-11 4 6.500 2.500-4 6 8.500z" /></svg>
+      </button>
+    </div>
+    <div id="form"></div>
+    <div id="fil" aria-live="polite"></div>
+  </div>
+</main>
+<main id="traces"><div class="col" id="liste"></div></main>
+<div id="carrou" aria-label="Itinéraires trouvés"></div>
+<section id="feuille" aria-label="Détail">
+  <div id="tete">
+    <i class="poi"></i>
+    <div id="tetec"></div>
+  </div>
+  <div id="corps"></div>
+</section>
+<nav id="tabs" aria-label="Rubriques">
+  <button data-t="explorer">
+    <svg viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.500 8.500-2 5-5 2 2-5z" /></svg
+    >Explorer</button
+  ><button data-t="dessin">
+    <svg viewBox="0 0 24 24">
+      <circle cx="6" cy="18" r="2.500" />
+      <circle cx="18" cy="6" r="2.500" />
+      <path d="M8.500 18H15a3.500 3.500 0 0 0 0-7H9a3 3 0 0 1 0-5h6.500" /></svg
+    >Dessiner</button
+  ><button data-t="traces">
+    <svg viewBox="0 0 24 24">
+      <path d="M12 20S3.500 15 3.500 9.200A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2.200C20.500 15 12 20 12 20z" /></svg
+    >Mes traces
+  </button>
+</nav>
+<div id="cle"></div>
+<section id="viser">
+  <svg id="vic" viewBox="0 0 40 52" aria-hidden="true">
+    <path d="M20 50S4 33 4 19a16 16 0 0 1 32 0c0 14-16 31-16 31z" fill="var(--o)" stroke="#fff" stroke-width="3" />
+    <circle cx="20" cy="19" r="6" fill="#fff" stroke="none" />
+  </svg>
+  <div class="vib">
+    <p id="vit"></p>
+    <button class="btn o" id="vio"></button><button class="btn" id="vix">Retour</button>
+  </div>
+</section>
+<section id="guide">
+  <div id="gh" role="status"></div>
+  <div id="gb"></div>
+</section>
+<section id="charge" role="status">
+  <div class="cht">
+    <h2 id="chn"></h2>
+    <div class="prog"><i id="chb"></i></div>
+    <p id="che"></p>
+    <button class="btn" id="chx">Annuler</button>
+  </div>
+</section>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>

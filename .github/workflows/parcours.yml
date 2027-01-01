@@ -1,0 +1,32 @@
+# Chaque 3 du mois : relit la liste officielle des parcours (DATAtourisme, Licence Ouverte) et met l'appli à jour
+name: Parcours officiels
+on:
+  schedule:
+    - cron: "17 4 3 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: parcours
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Relire la liste
+        run: |
+          curl -fsSL --retry 5 --retry-delay 20 -o "$RUNNER_TEMP/tour.csv" https://www.data.gouv.fr/api/1/datasets/r/1ad4899d-fab3-4abd-8df7-025004902932
+          python3 -I sources/officiels.py "$RUNNER_TEMP/tour.csv" officiels
+      - name: Publier si la liste a changé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A officiels
+          if git diff --cached --quiet; then echo "Rien de nouveau"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Parcours officiels : mise à jour mensuelle"
+          git pull --rebase
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
