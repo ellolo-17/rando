@@ -2552,3 +2552,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 #pro:active {
   outline: none;
 }
+
+.a4 .btn {
+  padding: 0 2px;
+  font-size: var(--t3);
+}

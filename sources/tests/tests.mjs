@@ -363,7 +363,7 @@ test("coupe du dénivelé : lecture au doigt, montées en grand, terrain plat ho
 });
 
 test(
-  "modifier une boucle : changer seulement le départ",
+  "modifier une boucle : inverser, puis changer seulement le départ",
   async ({ p }) => {
     await p.evaluate(() => {
       onglet("explorer");
@@ -380,18 +380,35 @@ test(
         };
       jeton++;
       await modifier(f);
+      const av = coords(cur.legs.flat()),
+        up = analyse(cur.legs.flat(), [st.p], poids());
+      $("#inv").click();
+      const ar = coords(cur.legs.flat()).reverse(),
+        dn = analyse(cur.legs.flat(), [st.p], poids()),
+        inv = {
+          ecart: Math.max(...av.map((q, i) => dist(q, ar[i]))),
+          n: av.length - ar.length,
+          L: dn.L - up.L,
+          up: dn.up - up.dn,
+          sens: dist(coords(cur.legs.flat())[9], av[9]),
+        };
+      $("#inv").click();
       $("#dd").click();
       ajouter([g[0], g[1]]);
       const [a, b] = bout_(),
         L1 = analyse(cur.legs.flat(), [st.p], poids()).L;
       $("#ok").click();
       const nom = vu.nom,
-        o = { L0: f.L, L1, pres: dist(a, g), ferme: dist(a, b), nom: nom === f.nom };
+        o = { L0: f.L, L1, pres: dist(a, g), ferme: dist(a, b), nom: nom === f.nom, inv };
       fermer();
       defaire();
       o.retour = dist(bout_()[0], f.g[0]);
       return o;
     });
+    assert.ok(
+      r.inv.ecart < 1 && !r.inv.n && Math.abs(r.inv.L) < 1 && Math.abs(r.inv.up) < 8 && r.inv.sens > 20,
+      JSON.stringify(r.inv),
+    );
     assert.ok(Math.abs(r.L1 - r.L0) < 5 && r.pres < 5 && r.ferme < 2 && r.nom && r.retour < 2, JSON.stringify(r));
   },
   { reseau: true },

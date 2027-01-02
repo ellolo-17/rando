@@ -398,6 +398,25 @@ function changerDepart(p) {
     defaire,
   );
 }
+/* le même tracé dans l'autre sens ; nage et ligne droite décrivent la jambe qui arrive à l'étape, elles changent donc d'étape */
+const envers = (l) => {
+    const o = [...l].reverse().map((x) => (x.free ? { ...x, free: [...x.free].reverse() } : { ...x, f0: x.f1, f1: x.f0 }));
+    if (l.vu) o.vu = l.vu;
+    return o;
+  },
+  renverse = ({ w, legs }) => ({
+    w: [...w].reverse().map((x, j) => {
+      const s = j ? w[w.length - j] : {};
+      return { p: x.p, run: w[0].run || x.run, libre: !!s.libre, nage: !!s.nage };
+    }),
+    legs: [...legs].reverse().map(envers),
+  });
+function inverser() {
+  photo();
+  cur = { ...cur, ...renverse(cur), ...(cur.base ? { base: renverse(cur.base) } : {}) };
+  panDessin();
+  toast(fermee() ? "Boucle dans l'autre sens." : "Tracé dans l'autre sens.", "Annuler", defaire);
+}
 const photo = () => {
     hist.push(structuredClone(cur));
     if (hist.length > 40) hist.shift();
@@ -557,7 +576,7 @@ function panDessin() {
             ],
             st.libre ? "l" : "a",
           )
-    }${n ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:11px 0">${boucle_ ? `<button class="btn" id="dd" style="margin:0" aria-label="Changer le départ">Départ</button>` : ""}<button class="btn" id="an" style="margin:0" ${hist.length ? "" : "disabled"}>Annuler</button>${boucle_ ? "" : `<button class="btn" id="bo" style="margin:0" ${n > 1 ? "" : "disabled"}>Boucler</button>`}<button class="btn" id="ef" style="margin:0" ${n ? "" : "disabled"}>Effacer</button></div><button class="btn o" id="ok" ${A ? "" : "disabled"}>Voir l'itinéraire</button>` : `<p class="mut" style="margin:11px 2px 0">${swim ? "Courez jusqu'à la rive, passez sur Nager, touchez l'eau puis la sortie, et revenez sur Courir." : "Trace suit les chemins d'une étape à l'autre."}</p>`}`;
+    }${n ? `<div style="display:grid;grid-template-columns:repeat(${n > 1 ? 4 : 3},1fr);gap:8px;margin:11px 0" class="a4">${boucle_ ? `<button class="btn" id="dd" style="margin:0" aria-label="Changer le départ">Départ</button>` : ""}${n > 1 ? '<button class="btn" id="inv" style="margin:0" aria-label="Inverser le sens">Inverser</button>' : ""}<button class="btn" id="an" style="margin:0" ${hist.length ? "" : "disabled"}>Annuler</button>${boucle_ ? "" : `<button class="btn" id="bo" style="margin:0" ${n > 1 ? "" : "disabled"}>Boucler</button>`}<button class="btn" id="ef" style="margin:0" ${n ? "" : "disabled"}>Effacer</button></div><button class="btn o" id="ok" ${A ? "" : "disabled"}>Voir l'itinéraire</button>` : `<p class="mut" style="margin:11px 2px 0">${swim ? "Courez jusqu'à la rive, passez sur Nager, touchez l'eau puis la sortie, et revenez sur Courir." : "Trace suit les chemins d'une étape à l'autre."}</p>`}`;
   $("#corps .seg").onclick = (e) => {
     const v = e.target.dataset.v;
     if (!v) return;
@@ -570,6 +589,7 @@ function panDessin() {
     return;
   }
   $("#an").onclick = defaire;
+  if (n > 1) $("#inv").onclick = inverser;
   if (boucle_)
     $("#dd").onclick = () => {
       modeD = true;
