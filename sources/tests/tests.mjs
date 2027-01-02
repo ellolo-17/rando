@@ -329,6 +329,74 @@ test("forêt : un bois des deux côtés compte, une rangée d'arbres ou une lisi
   assert.deepEqual(r, [true, true, false, false, true, false, 1, 0, 0]);
 });
 
+test("coupe du dénivelé : lecture au doigt, montées en grand, terrain plat honnête", async ({ p, W }) => {
+  await importer(p, boucle());
+  await p.evaluate(() => {
+    /* une côte de 60 m sur 1 km, du km 2 au km 3 */
+    const n = vu.z.length - 1;
+    vu.z = vu.z.map((_, i) => Math.max(0, Math.min(60, (((i / n) * vu.L) / 1000 - 2) * 60)));
+    vu.zmin = 0;
+    vu.zmax = 60;
+    vu = structuredClone(vu);
+    fiche();
+    hauteur(0.94);
+    $("#cou").scrollIntoView({ block: "center" });
+  });
+  await W(400);
+  const lu = () => p.evaluate(() => $("#lu").innerText.replace(/\n+/g, " "));
+  assert.match(await lu(), /60 m point haut/);
+  const b = await p.evaluate(() => {
+    const r = $("#pro").getBoundingClientRect();
+    return [r.left + (r.width * (32 + (326 - 36) * (2.5 / (vu.L / 1000)))) / 326, r.top + 60];
+  });
+  await p.mouse.click(...b);
+  assert.match(await lu(), /km 2,5 sur 8,3 \+6 % ça monte (29|30|31) m altitude/);
+  assert.equal(await p.evaluate(() => $$("#cou [data-m]").length), 1);
+  await p.evaluate(() => $("#cou [data-m]").click());
+  assert.match(await lu(), /de montée 6 % en moyenne/);
+  assert.equal(await p.evaluate(() => $("#ctt").hidden), false);
+  await p.evaluate(() => $("#ctt").click());
+  assert.match(await lu(), /60 m point haut/);
+  /* 8 m de relief ne remplissent pas la coupe */
+  const r = await p.evaluate(() => hauteurs({ z: [2, 9, 4, 2], L: 9000 }, [0, 9000]));
+  assert.ok(r.hi - r.lo >= 40);
+});
+
+test(
+  "modifier une boucle : changer seulement le départ",
+  async ({ p }) => {
+    await p.evaluate(() => {
+      onglet("explorer");
+      ses.lieu = { type: "ville", nom: "Saintes", p: [45.7465, -0.633] };
+      $("#go").click();
+    });
+    await p.waitForFunction(() => found.length && T, null, { timeout: 60000 });
+    const r = await p.evaluate(async () => {
+      const f = found[0],
+        g = f.g[Math.floor(f.g.length / 3)],
+        bout_ = () => {
+          const c = coords(cur.legs.flat());
+          return [c[0], c[c.length - 1]];
+        };
+      jeton++;
+      await modifier(f);
+      $("#dd").click();
+      ajouter([g[0], g[1]]);
+      const [a, b] = bout_(),
+        L1 = analyse(cur.legs.flat(), [st.p], poids()).L;
+      $("#ok").click();
+      const nom = vu.nom,
+        o = { L0: f.L, L1, pres: dist(a, g), ferme: dist(a, b), nom: nom === f.nom };
+      fermer();
+      defaire();
+      o.retour = dist(bout_()[0], f.g[0]);
+      return o;
+    });
+    assert.ok(Math.abs(r.L1 - r.L0) < 5 && r.pres < 5 && r.ferme < 2 && r.nom && r.retour < 2, JSON.stringify(r));
+  },
+  { reseau: true },
+);
+
 test("anciens réglages Footing et Longue : toujours une recherche valable", async ({ p }) => {
   for (const s of ["foot", "long", "cote", ""]) {
     await p.evaluate((s) => ((st.p = "course"), (st.sea = s), formulaire()), s);

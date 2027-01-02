@@ -261,15 +261,6 @@ const PENTE = [
   ],
   coulPente = (p) => PENTE.find((x) => p >= x[0])?.[1] || "#86a9bd";
 const pcP = (v) => Math.round(v) + " %";
-function blocMontees(f) {
-  const l = montees(f);
-  if (!l.length) return "";
-  const t = [...l]
-    .sort((a, b) => b.up - a.up)
-    .slice(0, 3)
-    .sort((a, b) => a.d - b.d);
-  return `<div class="lgp"><span>Pente</span><i style="background:#86a9bd"></i><i style="background:#8fae84"></i><i style="background:#e3b23c"></i><i style="background:#e0702a"></i><i style="background:#b3271e"></i><span>3, 6, 10 %</span></div><div class="mts">${t.map((m) => `<div><small>km ${km(m.d)}</small><b>${mt(m.L)} à ${pcP(m.p)}</b></div>`).join("")}</div>${l.length > 3 ? `<p class="mut" style="margin-top:6px">${l.length} montées en tout, annoncées pendant la sortie.</p>` : ""}`;
-}
 
 /* ---- allure selon le relief ---- */
 /* effort relatif au plat pour une pente i : coût de la course de Minetti, marche de Tobler, vélo approché */

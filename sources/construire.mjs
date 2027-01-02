@@ -13,7 +13,7 @@ const ici = import.meta.dirname,
 /* l'ordre compte : tous les fichiers partagent le même espace de noms */
 const MODULES = [
   ...["bains", "engine", "recherche", "data", "export", "eau", "plus", "moment", "bois", "carnet", "partage"],
-  ...["balises", "survol", "affiche", "socle", "solide", "accueil", "fil", "carte", "fiche", "garder"],
+  ...["balises", "survol", "affiche", "socle", "solide", "accueil", "fil", "carte", "coupe", "fiche", "garder"],
   ...["dessin", "envoi", "guidage", "demarrage"],
 ];
 const V = new Date().toISOString().replace(/\D/g, "").slice(0, 14);

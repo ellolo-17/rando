@@ -213,43 +213,6 @@ function figer(P, p, A) {
   f.mini = vignette(f.g, f.runs);
   return f;
 }
-function profil(f, w, h) {
-  const z = f.z,
-    lo = Math.min(...z) - 3,
-    hi = Math.max(lo + 25, Math.max(...z) + 3),
-    pl = 32,
-    pb = 18,
-    X = (i) => (pl + ((w - pl - 4) * i) / (z.length - 1)).toFixed(1),
-    Y = (v) => (5 + (h - pb - 5) * (1 - (v - lo) / (hi - lo))).toFixed(1);
-  const pk = f.pk.map((_, i) => {
-    const q = f.L / (z.length - 1),
-      r = Math.max(1, Math.round(110 / q)),
-      u = Math.max(0, i - r + 1),
-      v = Math.min(z.length - 1, i + r);
-    return coulPente(((z[v] - z[u]) / ((v - u) * q)) * 100);
-  });
-  let s = "",
-    a = 0;
-  for (let i = 1; i <= pk.length; i++)
-    if (i === pk.length || pk[i] !== pk[a]) {
-      let d = `M${X(a)},${h - pb}`;
-      for (let k = a; k <= i; k++) d += `L${X(k)},${Y(z[k])}`;
-      s += `<path d="${d}L${X(i)},${h - pb}Z" fill="${pk[a]}" opacity=".9"/>`;
-      a = i;
-    }
-  s += `<path d="M${z.map((v, i) => X(i) + "," + Y(v)).join("L")}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
-  const pas = [10, 20, 50, 100, 200, 500].find((p) => (hi - lo) / p <= 4) || 500;
-  for (let v = Math.ceil(lo / pas) * pas; v < hi; v += pas)
-    s += `<text x="${pl - 5}" y="${+Y(v) + 4}" text-anchor="end">${v}</text>`;
-  const K = f.L / 1000,
-    ks = [1, 2, 5, 10, 20, 50].find((q) => K / q <= 6) || 50;
-  for (let v = 0; v < K && (w - pl - 4) * (1 - v / K) > 62; v += ks)
-    s += `<text x="${pl + ((w - pl - 4) * v) / K}" y="${h - 3}" text-anchor="${v ? "middle" : "start"}">${v}</text>`;
-  return (
-    s +
-    `<text x="${w - 4}" y="${h - 3}" text-anchor="end">${fr(K)} km</text><line id="pcu" y1="4" y2="${h - pb}" stroke="var(--o)" stroke-width="2.500" visibility="hidden"/>`
-  );
-}
 function alertes(f) {
   const o = [];
   if (f.bal) {

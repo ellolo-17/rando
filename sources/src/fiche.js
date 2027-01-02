@@ -103,7 +103,6 @@ const tuile = (n, v, u, c) => `<div><small>${n}</small><b style="color:${c}">${v
 function fiche() {
   const f = vu,
     al = alertes(f),
-    w = Math.min(innerWidth, 640) - 64,
     voirL = f.poi
       .filter((p) => ["pano", "arch", "patr", "nat"].includes(p.c) && !GEN.test(p.n.trim()))
       .sort((a, b) => b.w - a.w || a.off - b.off)
@@ -119,7 +118,6 @@ function fiche() {
         c = `${epingle(p.c)}<span><b>${esc(p.n)}</b><small>${esc(p.sub)}${p.off > 60 ? `, à ${p.off} m` : ""}</small></span><span class="mut">km ${km(p.d)}</span>`;
       return u ? `<a class="li" href="${esc(u)}" target="_blank" rel="noopener">${c}</a>` : `<div class="li">${c}</div>`;
     },
-    S = [1, 2, 3, 4, 0].filter((k) => (f.surf[k] || 0) / f.L > 0.005),
     q = loin(f);
   $("#tetec").innerHTML =
     `<div class="tl"><div><h2>${esc(f.nom)}</h2><p class="mut">${esc([f.coms.slice(0, 2).join(", ") || f.terrN, ...mots(f).slice(0, 2)].join(" · "))}</p></div><button class="fer" id="fx" aria-label="Fermer">${svg(IC.x)}</button></div>`;
@@ -128,7 +126,7 @@ function fiche() {
 <div class="g4">${tuile("Distance", km(f.L), "km", "var(--eau)")}${tuile("Montée", Math.round(f.up), "m", "var(--brique)")}${tuile("Durée", dur(f.duree), "", "var(--violet)")}${f.nage > 50 ? tuile("Nage", f.nage < 1000 ? Math.round(f.nage / 10) * 10 : km(f.nage), f.nage < 1000 ? "m" : "km", "var(--eau)") : f.imp ? tuile("Descente", Math.round(f.dn), "m", "var(--vert)") : f.bois / f.L > 0.25 ? tuile("En forêt", km(f.bois), "km", "var(--vert)") : tuile("Ombre", pct(f.ombre, 1), "%", "var(--vert)")}</div>
 <div class="cd">${q > 300 && q < 4e5 ? `<a class="li" href="https://maps.apple.com/?daddr=${f.g[0][0]},${f.g[0][1]}" target="_blank" rel="noopener"><span style="color:var(--a)">${svg(IC.ville)}</span><span><b>Aller au départ</b><small>À ${mt(q)}, dans Plans</small></span>${svg(IC.chev, "chev")}</a>` : ""}<button class="li" id="dv_"><span style="color:var(--a)">${svg(IC.vol)}</span><span><b>Survoler ${dst(f.g[0], f.g[f.g.length - 1]) < 150 ? "la boucle" : "le tracé"}</b><small>Le parcours vu du ciel, en ${Math.round(Math.min(60, 22 + f.L / 625) + 5.6)} secondes</small></span>${svg(IC.chev, "chev")}</button>${f.nage > 50 ? "" : `<button class="li" id="dob"><span style="color:var(--a)">${svg(IQ.but)}</span><span><b>${f.obj ? "Adversaire à " + vitesse(f, f.obj) : "Adversaire virtuel"}</b><small>${f.obj ? `Il finit en ${tps(f.obj)}. À vous de le battre` : "Réglez sa vitesse ou son temps, et mesurez-vous à lui"}</small></span>${svg(IC.chev, "chev")}</button>`}${f.imp && f.L < 6e4 ? `<button class="li" id="dcp"><span style="color:var(--a)">${svg(IC.arbre)}</span><span><b>Compléter la fiche</b><small>Revêtement, ombre et points d'eau</small></span>${svg(IC.chev, "chev")}</button>` : ""}<button class="li" id="dm"><span style="color:var(--a)">${svg(IC.mod)}</span><span><b>Modifier ${dst(f.g[0], f.g[f.g.length - 1]) < 150 ? "cette boucle" : "ce tracé"}</b><small>Déplacer ou retirer une étape</small></span>${svg(IC.chev, "chev")}</button>${f.id ? `<button class="li" id="dh"><span style="color:var(--a)">${svg(IC.carte)}</span><span><b id="dht">${hl.get(f.id) || (f.hl ? "Carte gardée hors réseau" : "Garder la carte hors réseau")}</b><small>Pour suivre la trace sans réseau</small></span><span></span></button>` : ""}</div>
 ${f.bal ? Balises.source(f) : ""}<div class="cd pd" id="met"></div><div id="eau"></div>
-<div class="cd pd"><p class="lu" id="lu">De ${Math.round(f.zmin)} à ${Math.round(f.zmax)} m d'altitude</p><svg class="prof" id="pro" viewBox="0 0 ${w} 120" role="img" aria-label="Profil, de ${Math.round(f.zmin)} à ${Math.round(f.zmax)} m d'altitude">${profil(f, w, 120)}</svg>${blocMontees(f)}${f.imp ? "" : `<div class="sb">${S.map((k) => `<i style="width:${(100 * f.surf[k]) / f.L}%;background:${SCOL[k]}"></i>`).join("")}</div><div class="lg">${S.map((k) => `<span><i class="dot" style="background:${SCOL[k]}"></i>${SURF[k]} ${pct(f.surf[k], f.L)} %</span>`).join("")}</div>`}${!f.imp && f.conf < f.L * 0.5 ? '<p class="mut" style="margin-top:7px">Revêtement estimé d\'après le type de chemin.</p>' : ""}</div>
+${blocCoupe(f)}
 ${al.length ? `<div class="cd pd al"><b>Avant de partir</b><ul>${al.map((x) => `<li>${x}</li>`).join("")}</ul></div>` : ""}<div id="phz" hidden><h3>En images</h3><div class="phs" id="fph"></div></div>${voirL.length ? `<h3>À voir</h3><div class="cd">${voirL.map(li).join("")}</div>` : ""}${ut.length ? `<h3>Eau et services</h3><div class="cd">${ut.map(li).join("")}</div>` : ""}
 ${
   f.imp
@@ -181,34 +179,7 @@ ${
         fiche();
       };
     };
-  const s = $("#pro"),
-    D = cumul(f.g);
-  let cu = null;
-  const mo = (e) => {
-    const b = s.getBoundingClientRect(),
-      x = Math.max(32, Math.min(w - 4, ((e.clientX - b.left) / b.width) * w)),
-      t = (x - 32) / (w - 36),
-      d = t * D[D.length - 1];
-    let i = 0;
-    while (i < D.length - 1 && D[i] < d) i++;
-    const c = $("#pcu");
-    c.setAttribute("x1", x);
-    c.setAttribute("x2", x);
-    c.setAttribute("visibility", "visible");
-    $("#lu").textContent =
-      `km ${km(d)}, ${Math.round(f.z[Math.round(t * (f.z.length - 1))])} m, ${SURF[f.pk[Math.min(f.pk.length - 1, Math.floor(t * f.pk.length))]].toLowerCase()}`;
-    if (!cu)
-      cu = L.circleMarker([0, 0], {
-        radius: 8,
-        color: "#fff",
-        weight: 3,
-        fillColor: "#1c1c1e",
-        fillOpacity: 1,
-        interactive: false,
-      }).addTo(L_.pts);
-    cu.setLatLng([f.g[i][0], f.g[i][1]]);
-  };
-  s.onpointerdown = s.onpointermove = mo;
+  brancherCoupe(f);
   meteo(f);
   photos(f);
   eauFiche(f);
@@ -301,8 +272,9 @@ async function modifier(f) {
     finAttente();
   }
   const N = Math.max(4, Math.min(9, Math.round(f.L / 2500)));
-  cur = { w: [], legs: [] };
+  cur = { w: [], legs: [], nom: f.nom };
   hist = [];
+  modeD = false;
   if (p && PS.reseau !== 0 && p.every((x) => x.free || x.e < G.n)) {
     let D = 0,
       l = [],
@@ -331,6 +303,7 @@ async function modifier(f) {
         .filter((d) => !ng.some((n) => (d > n.a - 60 && d < n.a) || (d > n.b && d < n.b + 60)))
         .concat(ng.flatMap((n) => [n.a, n.b]))
         .sort((a, b) => a - b);
+    let i1 = 0;
     for (let k = 0; k < K.length; k++) {
       let i = 0;
       while (i < D.length - 1 && D[i] < K[k] - 0.5) i++;
@@ -341,7 +314,8 @@ async function modifier(f) {
         run: ng.length > 0,
       };
       cur.w.push(w);
-      if (k) cur.legs.push(jambe(cur.w[k - 1], w, F));
+      if (k) cur.legs.push((!w.nage && longer(f.g.slice(i1, i + 1), F)) || jambe(cur.w[k - 1], w, F));
+      i1 = i;
     }
   }
   vu = null;
@@ -352,7 +326,11 @@ async function modifier(f) {
   setTimeout(() => {
     if (document.body.dataset.v === "dessin") cadrer(G_);
   }, 360);
-  toast("Déplacez une étape, ou touchez-la pour la retirer.");
+  toast(
+    fermee()
+      ? "Déplacez une étape ou le départ, ou touchez une étape pour la retirer."
+      : "Déplacez une étape, ou touchez-la pour la retirer.",
+  );
   mouiller();
 }
 
